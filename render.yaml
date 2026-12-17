@@ -1,0 +1,10 @@
+services:
+  - type: web
+    name: boxing-referee-live
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    envVars:
+      - key: ADMIN_CODE
+        sync: false
