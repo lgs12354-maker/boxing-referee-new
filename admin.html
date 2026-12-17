@@ -1,0 +1,159 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>복싱대회 심판 자동배정 · 25명 통합</title><style>
+:root{font-family:"Malgun Gothic",Arial,sans-serif;color:#172b43;background:#f1f5f9}*{box-sizing:border-box}body{margin:0}header{background:#10283f;color:#fff;padding:19px 25px}h1{font-size:23px;margin:0 0 7px}header small{color:#c7d7e7}.wrap{padding:18px;max-width:1800px;margin:auto}.tabs{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:14px}button{cursor:pointer;background:white;border:1px solid #cbd5e1;padding:10px 13px;border-radius:7px;font-weight:650;color:#16334a}.tabs button.on,.primary{background:#087d73;color:#fff;border-color:#087d73}.panel{background:white;border:1px solid #dce4ed;border-radius:10px;padding:16px;margin-bottom:14px}.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px}input,select,textarea{font:inherit;padding:8px;border:1px solid #bdcad8;border-radius:5px}input[type=text]{min-width:110px}textarea{width:100%;min-height:135px;font:12px monospace}label{font-size:13px}h2{font-size:19px;margin:0 0 12px}h3{font-size:15px}p,.hint{font-size:13px;line-height:1.7}.hint{color:#52677c}.scroll{overflow:auto;max-height:72vh;border:1px solid #d9e2ed}.scroll table{border-collapse:collapse;min-width:max-content;width:100%;font-size:12px}th,td{border:1px solid #d9e2ed;padding:6px;text-align:center;white-space:nowrap}th{background:#e9f0f7;position:sticky;top:0;z-index:2}td input{min-width:0;width:112px;font-size:12px;padding:5px}td input.short{width:65px}.red{color:#b02c35}.blue{color:#2466ad}.no{background:#f9e1e3;color:#a02d36}.soft{background:#fff4bd;color:#805d00}.exception{background:#ffe05a;color:#5a4200;font-weight:bold}.ref{background:#d7eee0;color:#0c5f39;font-weight:700}.judge{background:#e0ebfc;color:#1e559a;font-weight:700}.stat{display:inline-block;background:#edf5f6;border-radius:6px;padding:12px;margin:4px;font-weight:700}.badge{font-size:11px;padding:5px 8px;border-radius:5px;background:#e6f4f1}.danger{color:#a62b33}.warn{color:#a56b00}.sheet{border:1px solid #bac8d8;background:#fff;padding:22px;max-width:790px;margin:12px auto}.sheet h2{text-align:center;font-size:23px}.sheet .center{text-align:center}.sheet table{border-collapse:collapse;width:100%}.sheet td,.sheet th{padding:11px;border:1px solid #52647b}.foot{display:flex;justify-content:space-between;margin-top:48px}.hidden{display:none}.small{font-size:11px}#notice{padding:8px 0;font-weight:650} .print-only{display:none}
+@media print{header,.tabs,.toolbar,.no-print,#notice{display:none!important}.wrap{max-width:none;padding:0}.panel{border:0;padding:0}.scroll{overflow:visible;max-height:none;border:0}th{position:static}body{background:white}#content{display:block}.sheet{border:0;max-width:none;page-break-after:always}table{font-size:9px!important}td,th{padding:3px!important}@page{size:A3 landscape;margin:9mm}body.print-ticket @page{size:A4 portrait;margin:13mm}body.print-ticket .sheet{page-break-after:always}}
+</style></head><body><header><h1>🥊 복싱대회 심판 자동배정 · 통합 운영 프로그램</h1><small>① 경기일정표 → ② 심판현황표(25명) → ③ 심판배정표 → ④ 경기별 심판배정지 · 인터넷 실시간 연동</small></header><div class="wrap"><nav class="tabs" id="tabs"></nav><div class="row no-print" style="background:#e6f4f1;padding:10px;border-radius:7px"><strong id="syncbar">● 연결 준비 중</strong><button onclick="connect()">관리자 로그인 / 변경</button><button onclick="syncNow(true)">지금 동기화</button><a href="/waiting.html" target="_blank">심판대기실 전용 화면</a></div><div id="notice"></div><main id="content"></main></div><script>
+'use strict';
+const KEY='boxing_official_allocation_v25_live';
+let serverVersion=-1, syncReady=false, syncBusy=false, saveTimer=null, adminMode=false;
+const accessCode=()=>'';
+const adminCode=()=>sessionStorage.getItem('boxing_admin')||'';
+async function api(path,method='GET',body){let r=await fetch('/api/'+path,{method,headers:{'Content-Type':'application/json','X-Access-Code':accessCode(),'X-Admin-Code':adminCode()},body:body===undefined?undefined:JSON.stringify(body),cache:'no-store'});if(!r.ok)throw Error((await r.json().catch(()=>({error:'서버 오류'}))).error||'서버 오류');return r.json()}
+async function connect(){let a=prompt('본부석 관리자 비밀번호를 입력하세요. (취소하면 보기 전용)');if(a===null)return;if(a)sessionStorage.setItem('boxing_admin',a);else sessionStorage.removeItem('boxing_admin');await syncNow(true)}
+async function syncNow(force=false){if(syncBusy)return;syncBusy=true;try{let x=await api('state');adminMode=!!x.admin;if(x.version!==serverVersion||force){serverVersion=x.version;if(x.data){data=x.data;window.data=data;localStorage.setItem(KEY,JSON.stringify(data));render()}else if(adminMode){await api('state','PUT',{data,baseVersion:serverVersion});serverVersion++}else{msg('관리자가 최초 데이터를 등록할 때까지 기다리는 중입니다.')}}syncReady=true;showSync()}catch(e){syncReady=false;showSync('연결 오류: '+e.message)}finally{syncBusy=false}}
+function showSync(note=''){let x=document.getElementById('syncbar');if(x)x.textContent=(syncReady?'● 서버 연결됨 · ':'● 연결 대기 · ')+(adminMode?'본부석 관리자':'심판대기실 보기 전용')+(note?' · '+note:'')}
+function pushState(){if(!syncReady||!adminMode){msg('관리자 연결이 필요합니다.');return}clearTimeout(saveTimer);saveTimer=setTimeout(async()=>{try{let x=await api('state','PUT',{data,baseVersion:serverVersion});serverVersion=x.version;showSync('변경사항 전송 완료')}catch(e){showSync('저장 실패: '+e.message);alert('서버 저장 실패: '+e.message+'\n다른 컴퓨터에서 먼저 수정했을 수 있습니다. 새로고침 후 다시 수정하세요.')}},350)}
+function checkAdmin(){if(!adminMode){alert('심판대기실은 보기 전용입니다. 본부석 관리자 비밀번호로 접속해 주세요.');return false}return true}
+
+const group={서울:'수도권',인천:'수도권',경기:'수도권',강원:'강원권',충북:'충청권',충남:'충청권',대전:'충청권',세종:'충청권',전북:'전라권',전남:'전라권',광주:'전라권',대구:'경상권',경북:'경상권',부산:'경상권',울산:'경상권',경남:'경상권',제주:'제주권'};
+const city={보령:'충남',아산:'충남',계룡:'충남',논산:'충남',당진:'충남',공주:'충남',서산:'충남',홍성:'충남',예산:'충남',천안:'충남',수원:'경기'};
+const refText=`박정환|서울|대전대|수도권|대전체고|R
+이창근|인천|한체대|수도권|GS복싱|R
+조갑배|경기|인천대|수도권||R
+김유현|강원|경희대|강원권||R
+김미혜|강원|상지대|강원권||R
+박광천|충북|청주대|충청권||R
+김윤진|충남|용인대|충청권||J
+김지은|경북|광주대|경상권||J
+이상호|대구|대구대|경상권|대구체고|R
+우상윤|경북|경북대|경상권||R
+천은성|경남|경남대|경상권||R
+이혜옥|울산|울산대|경상권||R
+김태균|부산|부산대|경상권||R
+김석범|전북|전북대|전라권||R
+강월성|전북|원광대|전라권||R
+곽동성|전남|남부대|전라권||J
+김형렬|광주|광주대|전라권||R
+김태정|제주|제주대|제주권||R
+이구성|충남|원광대|수도권|GS복싱|R
+김용남|제주|한체대|제주권||R`;
+const boutText=`초남-35|이지후(나인원)|보령|한체대|수도권|공한율(용인대YS)|아산|강원대|강원권
+초남-40|강승호(나인원)|보령|용인대|수도권|공한슬(용인대YS)|아산|원광대|전라권
+초남-45|김종운(용인대YS)|아산|경북대|경상권|정한결(원투)|계룡|제주대|제주권
+초남-50|박재현(용인대YS)|아산|인하대|수도권|류단우(원투)|계룡|동아대|경상권
+초남-55|윤주찬(돌펀치)|논산|경희대|수도권|서해식(당진Y)|당진|마산대|경상권
+초남+60|김환(용인대YS)|아산|남부대|전라권|신하민(보령Y)|보령|중부대|충청권
+초남+60|김정현(용인대YS)|아산|부산대|경상권|박민규(금성복싱)|공주|단국대|충청권
+중남-45|신현수(당진Y)|당진|우석대|전라권|이재준(브로스)|수원|한체대|수도권
+중남-50|고지호(용인대YS)|아산|원광대|전라권|이윤승(용인대YS)|아산|용인대|수도권
+중남-55|최혁준(용인대YS)|아산|군산대|전라권|강호(신동길복싱)|서산|상지대|강원권
+중남-55|김종민(용인대YS)|아산|동아대|경상권|서준식(당진Y)|당진|인하대|수도권
+중남-60|김재준(예산중)|예산|마산대|경상권|전예람(홍성Y)|홍성|경희대|수도권
+중남-60|이선학(용인대YS)|아산|중부대|충청권|이승문(UP복싱)|천안|남부대|전라권
+중남-60|김민성(금성복싱)|공주|단국대|충청권|홍성진(브로스)|수원|부산대|경상권
+중남-70|김민준(용인대YS)|아산|한체대|수도권|성기운(브로스)|수원|우석대|전라권
+중남-75|써드넘(돌펀치)|논산|한체대|수도권|손호성(UP복싱)|계룡|원광대|전라권
+중남-80|김현종(용인대YS)|아산|용인대|수도권|한승우(신동길복싱)|서산|군산대|전라권
+고남-55|심주섭(홍성Y)|홍성|상지대|강원권|김찬성(홍성복싱)|홍성|동아대|경상권
+고남-60|최원준(용인대YS)|아산|인하대|수도권|이준호(금성복싱)|공주|마산대|경상권
+고남-70|노영철(홍성Y)|홍성|제주대|제주권|김민겸(용인대YS)|아산|중부대|충청권
+고남-75|백승빈(용인대YS)|아산|한체대|수도권|하타일러늘(브로스)|수원|강원대|강원권
+고남-80|이동윤(홍성Y)|홍성|용인대|수도권|박태훈(홍성복싱)|홍성|원광대|전라권
+고남-90|김성민(예산복싱)|예산|경북대|경상권|홍찬영(용인대YS)|아산|제주대|제주권
+20남-60|김원식(금성복싱)|공주|인하대|수도권|김기현(용인대YS)|아산|동아대|경상권
+20남-65|신현우(나인원)|보령|경희대|수도권|정명우(금성복싱)|공주|마산대|경상권`;
+const makeRef=(x,i)=>{let a=x.split('|');return{id:'S'+(i+1),name:a[0]||'',region:a[1]||'',school:a[2]||'',zone:a[3]||group[a[1]]||'',other:a[4]||'',license:a[5]||'J',active:true}};
+const makeBout=(x,i)=>{let a=x.split('|');return{id:'M'+(i+1),ring:'A',number:i+1,division:a[0]||'',red:a[1]||'',redRegion:a[2]||'',redSchool:a[3]||'',redZone:a[4]||'',blue:a[5]||'',blueRegion:a[6]||'',blueSchool:a[7]||'',blueZone:a[8]||''}};
+let data={title:'제55회 소년체전',date:'2026-05-29',refs:refText.split('\n').map(makeRef).concat(Array.from({length:5},(_,i)=>({id:'S'+(i+21),name:'',region:'',school:'',zone:'',other:'',license:'R',active:false}))),bouts:boutText.split('\n').map(makeBout),alloc:{},seed:17,strict:false};
+try{let x=JSON.parse(localStorage.getItem(KEY));if(x&&Array.isArray(x.refs)&&Array.isArray(x.bouts))data=x}catch(e){}
+let tab='bouts',selected=0;
+const $=id=>document.getElementById(id),E=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),save=()=>{if(!checkAdmin())return;try{localStorage.setItem(KEY,JSON.stringify(data))}catch(e){}pushState()},msg=s=>{$('notice').textContent=s};
+const tabs=[['bouts','① 경기일정표'],['refs','② 심판현황표 (25명)'],['allocation','③ 심판배정표'],['ticket','④ 심판배정지'],['settings','자료 가져오기·저장']];
+function status(b,r){let people=[['red','redRegion','redSchool','redZone'],['blue','blueRegion','blueSchool','blueZone']];let hard=false,soft=false;let why=[];for(let [n,reg,sch,zn] of people){let pr=city[b[reg]]||b[reg];if(pr&&pr===r.region){hard=true;why.push('동일 지역')}if(b[sch]&&b[sch]===r.school){hard=true;why.push('동일 학교')}if(r.other&&[b[n],b[reg],b[sch]].some(v=>v&&String(v).includes(r.other))){hard=true;why.push('기타 연관')}if((group[pr]||b[zn])&&(group[pr]||b[zn])===(group[r.region]||r.zone))soft=true;}return{hard,soft,why:[...new Set(why)].join(', ')||'동일 권역'};}
+function seeded(s){return()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296}}
+function evaluate(){let count=Object.fromEntries(data.refs.map(r=>[r.id,{total:0,R:0,J:0,seats:[0,0,0,0,0],consecutive:0,exception:0}])),prev={},violations=[],exceptions=0,consecutive=0,unfilled=0;data.bouts.forEach((b,i)=>{let ids=data.alloc[b.id]||[],seen=new Set(),perZone={};ids.forEach((id,k)=>{if(!id){unfilled++;return}let r=data.refs.find(x=>x.id===id);if(!r){violations.push(`${i+1}경기 없는 심판`);return}let st=status(b,r);if(seen.has(id))violations.push(`${i+1}경기 중복`);seen.add(id);if(st.hard)violations.push(`${i+1}경기 ${r.name}: ${st.why}`);if(k===0&&r.license!=='R')violations.push(`${i+1}경기 레프리 자격 위반`);if(st.soft){exceptions++;count[id].exception++;let z=group[r.region]||r.zone;perZone[z]=(perZone[z]||0)+1;}count[id].total++;if(k===0)count[id].R++;else{count[id].J++;count[id].seats[k-1]++}if(prev[id]===i-1){consecutive++;count[id].consecutive++}prev[id]=i;});Object.entries(perZone).forEach(([z,n])=>{if(n>2)violations.push(`${i+1}경기 ${z} 예외 2명 초과`)})});return{count,violations,exceptions,consecutive,unfilled}};
+function allocate(){let rng=seeded(Number(data.seed)||17),active=data.refs.filter(r=>r.active&&r.name.trim()),ct=Object.fromEntries(active.map(r=>[r.id,{total:0,R:0,J:0,seats:[0,0,0,0,0]}])),last={},last2={},output={};let ordered=data.bouts.slice().sort((a,b)=>a.number-b.number);for(let bi=0;bi<ordered.length;bi++){let b=ordered[bi],chosen=[],zoneCount={};let options=active.map(r=>({r,st:status(b,r)})).filter(o=>!o.st.hard);for(let pos=0;pos<6;pos++){let pool=options.filter(o=>!chosen.includes(o.r.id)&&(pos!==0||o.r.license==='R'));let pick=null;for(let tier=0;tier<3&&!pick;tier++){let feasible=pool.filter(o=>(!o.st.soft||(tier>0&&(zoneCount[group[o.r.region]||o.r.zone]||0)<tier)));if(!feasible.length)continue;feasible.sort((a,b)=>{let f=o=>{let c=ct[o.r.id];let z=group[o.r.region]||o.r.zone;return(o.st.soft?10000:0)+(last[o.r.id]===bi-1?600:0)+(last2[o.r.id]===bi-2?80:0)+c.total*95+(pos===0?c.R*140:c.J*12+c.seats[pos-1]*18)+rng()*18};return f(a)-f(b)});pick=feasible[0]}if(!pick){chosen.push(null);continue}let id=pick.r.id;chosen.push(id);ct[id].total++;if(pos===0)ct[id].R++;else{ct[id].J++;ct[id].seats[pos-1]++}last2[id]=last[id];last[id]=bi;if(pick.st.soft){let z=group[pick.r.region]||pick.r.zone;zoneCount[z]=(zoneCount[z]||0)+1}}output[b.id]=chosen;}data.alloc=output;save();let e=evaluate();msg(`배정 완료: 미배정 ${e.unfilled}자리 · 동일 권역 예외 ${e.exceptions}명 · 연속 참여 ${e.consecutive}건 · 규칙 위반 ${e.violations.length}건. 불가피한 연속 참여는 검토해 주세요.`);render()}
+
+function assignedCount(excludeId){
+ let c=Object.fromEntries(data.refs.map(r=>[r.id,{total:0,R:0,J:0,seats:[0,0,0,0,0]}]));
+ for(const b of data.bouts){if(b.id===excludeId)continue;(data.alloc[b.id]||[]).forEach((id,p)=>{if(!id||!c[id])return;c[id].total++;if(p===0)c[id].R++;else{c[id].J++;c[id].seats[p-1]++}})}
+ return c;
+}
+function validSelection(b,ids){
+ let seen=new Set(),z={},issues=[];
+ ids.forEach((id,p)=>{
+  if(!id)return;
+  let r=data.refs.find(x=>x.id===id);
+  if(!r||!r.active||!r.name){issues.push('등록되지 않았거나 비활성 심판');return}
+  if(seen.has(id))issues.push('동일 경기 중복 배정');
+  seen.add(id);
+  if(p===0&&r.license!=='R')issues.push('레프리 자격 없음');
+  let st=status(b,r);
+  if(st.hard)issues.push(r.name+' : '+st.why);
+  if(st.soft){let key=group[r.region]||r.zone;z[key]=(z[key]||0)+1}
+ });
+ Object.entries(z).forEach(([k,v])=>{if(v>2)issues.push(k+' 권역 예외 2명 초과')});
+ return [...new Set(issues)];
+}
+function updateSlot(bid,pos,id){
+ let b=data.bouts.find(x=>x.id===bid);if(!b)return;
+ let arr=(data.alloc[bid]||Array(6).fill(null)).slice();
+ while(arr.length<6)arr.push(null);
+ arr[pos]=id||null;
+ let issues=validSelection(b,arr);
+ if(issues.length){alert('변경할 수 없습니다.\n'+issues.join('\n'));render();return}
+ data.alloc[bid]=arr;save();render();msg('수동 변경이 저장되었으며 심판배정표와 배정지에 함께 반영되었습니다. 연속 배정은 통계에서 확인하세요.');
+}
+function rerollBout(bid){
+ let b=data.bouts.find(x=>x.id===bid),idx=data.bouts.indexOf(b);if(!b)return;
+ let counts=assignedCount(bid),rnd=seeded((Number(data.seed)||17)+idx*7919+(Date.now()%100000));
+ let before=data.bouts[idx-1],after=data.bouts[idx+1];
+ let adjacent=[before,after].filter(Boolean).flatMap(x=>data.alloc[x.id]||[]);
+ let options=data.refs.filter(r=>r.active&&r.name&&!status(b,r).hard);
+ let chosen=[],zoneCount={};
+ for(let p=0;p<6;p++){
+  let pool=options.filter(r=>!chosen.includes(r.id)&&(p!==0||r.license==='R'));
+  let selected=null;
+  for(let tier=0;tier<=2&&!selected;tier++){
+   let available=pool.filter(r=>{let st=status(b,r);return !st.soft||(tier>0&&(zoneCount[group[r.region]||r.zone]||0)<tier)});
+   available.sort((a,d)=>{
+    const rank=r=>{let c=counts[r.id],st=status(b,r);return (st.soft?100000:0)+(adjacent.includes(r.id)?5000:0)+c.total*100+(p===0?c.R*160:c.J*25+c.seats[p-1]*18)+rnd()*35};
+    return rank(a)-rank(d)
+   });
+   selected=available[0]||null;
+  }
+  if(!selected){chosen.push(null);continue}
+  chosen.push(selected.id);
+  if(status(b,selected).soft){let z=group[selected.region]||selected.zone;zoneCount[z]=(zoneCount[z]||0)+1}
+ }
+ data.alloc[bid]=chosen;save();render();
+ let n=chosen.filter(Boolean).length;
+ msg(`${b.ring}-${b.number} 경기만 다시 배정했습니다 (${n}/6명). 다른 경기의 배정은 유지됩니다. 미배정 및 연속 참여 통계를 확인하세요.`);
+}
+function editorHtml(b){
+ let a=data.alloc[b.id]||[],opts=(pos)=>'<option value="">미배정</option>'+data.refs.filter(r=>r.active&&r.name&&(pos!==0||r.license==='R')).map(r=>`<option value="${E(r.id)}" ${(a[pos]||'')===r.id?'selected':''}>${E(r.name)} (${E(r.region)})</option>`).join('');
+ return `<div class="panel no-print"><h3>선택 경기 수동 수정 · ${E(b.ring)}-${b.number} ${E(b.division)}</h3><div class="row"><button class="primary" onclick="rerollBout('${b.id}')">이 경기 R + 저지 5명 다시 배정</button><span class="hint">다른 경기의 배정은 유지합니다.</span></div><div class="row">${['레프리 R','저지 1','저지 2','저지 3','저지 4','저지 5'].map((label,i)=>`<label>${label}<br><select onchange="updateSlot('${b.id}',${i},this.value)">${opts(i)}</select></label>`).join('')}</div><p class="hint">수동 수정은 동일 지역·학교·기타 연관, 동일 경기 중복, 레프리 자격, 권역 예외 2명 초과를 차단합니다. 연속 참여는 경고 통계로 확인합니다.</p></div>`
+}
+function cell(value,cls=''){return `<td class="${cls}">${E(value)}</td>`}
+function render(){document.body.classList.remove('print-ticket');$('tabs').innerHTML=tabs.map(([id,label])=>`<button class="${tab===id?'on':''}" onclick="switchTab('${id}')">${label}</button>`).join('');let h='';if(tab==='bouts'){h=`<div class="panel"><h2>① 경기일정표 · ${data.bouts.length}경기</h2><p class="hint">사진 1 양식: 홍·청 선수명, 소속 지역, 학교, 권역을 입력합니다. 변경하면 배정은 자동 초기화됩니다.</p><div class="toolbar row"><button onclick="addBout()">+ 경기 추가</button><button onclick="pasteOpen('bouts')">엑셀 붙여넣기</button><button onclick="exportCsv('bouts')">경기일정표 CSV</button></div><div class="scroll"><table><thead><tr>${['삭제','링','경기','체급','홍 선수','홍 지역','홍 학교','홍 권역','청 선수','청 지역','청 학교','청 권역'].map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${data.bouts.map((b,i)=>`<tr><td><button onclick="deleteBout(${i})">×</button></td>${['ring','number','division','red','redRegion','redSchool','redZone','blue','blueRegion','blueSchool','blueZone'].map(k=>`<td><input value="${E(b[k])}" onchange="editBout(${i},'${k}',this.value)"></td>`).join('')}</tr>`).join('')}</tbody></table></div></div>`}
+else if(tab==='refs'){h=`<div class="panel"><h2>② 심판현황표 · 25명 고정 슬롯</h2><p class="hint">기존 사진의 20명은 예시로 입력되어 있고, 21~25번은 실제 심판을 입력해야 합니다. 비어 있는 심판은 배정하지 않습니다. R=레프리·저지 가능, J=저지만 가능.</p><div class="toolbar row"><button onclick="pasteOpen('refs')">엑셀 붙여넣기</button><button onclick="exportCsv('refs')">심판현황표 CSV</button><span class="badge">등록 ${data.refs.filter(x=>x.name&&x.active).length}/25명</span></div><div class="scroll"><table><thead><tr>${['번호','사용','성명','지역','학교','권역','기타 연관','자격'].map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${data.refs.map((r,i)=>`<tr><td>${i+1}</td><td><input type="checkbox" ${r.active?'checked':''} onchange="editRef(${i},'active',this.checked)"></td>${['name','region','school','zone','other'].map(k=>`<td><input value="${E(r[k])}" onchange="editRef(${i},'${k}',this.value)"></td>`).join('')}<td><select onchange="editRef(${i},'license',this.value)"><option ${r.license==='R'?'selected':''}>R</option><option ${r.license==='J'?'selected':''}>J</option></select></td></tr>`).join('')}</tbody></table></div></div>`}
+else if(tab==='allocation'){let e=evaluate();h=`<div class="panel"><h2>③ 경기별 심판배정표</h2><div class="toolbar row"><button class="primary" onclick="allocate()">공정 자동배정 실행</button><button onclick="exportCsv('allocation')">배정표 CSV</button><button onclick="printThis(false)">배정표 인쇄 / PDF</button><label>랜덤 시드 <input type="number" style="width:90px" value="${data.seed}" onchange="data.seed=+this.value;save()"></label></div><div class="toolbar row"><label>개별 재배정 경기 <select onchange="selected=+this.value;render()">${data.bouts.map((b,i)=>`<option value="${i}" ${i===selected?'selected':''}>${E(b.ring)}-${b.number} ${E(b.division)}</option>`).join('')}</select></label><button class="primary" onclick="rerollBout(data.bouts[selected].id)">선택 경기 6명 재배정</button></div>${data.bouts[selected]?editorHtml(data.bouts[selected]):''}<div class="row"><span class="stat">전체 ${data.bouts.length}경기</span><span class="stat">등록 심판 ${data.refs.filter(r=>r.active&&r.name).length}/25명</span><span class="stat">미배정 ${e.unfilled}자리</span><span class="stat">권역 예외 ${e.exceptions}명</span><span class="stat">연속 참여 ${e.consecutive}건</span><span class="stat ${e.violations.length?'danger':''}">위반 ${e.violations.length}건</span></div><p class="hint"><b>R</b> 레프리 · <b>1~5</b> 저지 좌석 · <b>−</b> 동일 지역/학교/기타 연관 제외 · <span style="background:#fff4bd">노랑 −</span> 동일 권역 미배정 · <span style="background:#ffe05a">진한 노랑 R/숫자</span> 동일 권역 내 타지역 예외. 심판별 참여 횟수는 하단에 표시됩니다.</p><div class="scroll"><table><thead><tr><th rowspan="2">경기</th><th rowspan="2">체급</th><th colspan="4">홍코너</th><th colspan="4">청코너</th><th colspan="${data.refs.length}">심판 25명</th></tr><tr>${['성명','지역','학교','권역','성명','지역','학교','권역',...data.refs.map((r,i)=>(i+1)+' '+(r.name||'미등록'))].map(x=>`<th>${E(x)}</th>`).join('')}</tr></thead><tbody>${data.bouts.map((b,i)=>`<tr>${[b.number,b.division,b.red,b.redRegion,b.redSchool,b.redZone,b.blue,b.blueRegion,b.blueSchool,b.blueZone].map((v,j)=>cell(v,j===2?'red':j===6?'blue':'')).join('')}${data.refs.map(r=>{let st=status(b,r),pos=(data.alloc[b.id]||[]).indexOf(r.id),symbol=pos===0?'R':pos>0?String(pos):st.hard?'−':st.soft?'−':'';let cls=pos>=0?(st.soft?'exception':pos===0?'ref':'judge'):st.hard?'no':st.soft?'soft':'';return cell(symbol,cls)}).join('')}</tr>`).join('')}<tr><th colspan="10">레프리 참여</th>${data.refs.map(r=>cell(e.count[r.id].R)).join('')}</tr><tr><th colspan="10">저지 참여</th>${data.refs.map(r=>cell(e.count[r.id].J)).join('')}</tr><tr><th colspan="10">총 참여</th>${data.refs.map(r=>cell(e.count[r.id].total)).join('')}</tr></tbody></table></div>${e.violations.length?`<p class="danger">${E(e.violations.join(' / '))}</p>`:''}</div>`}
+else if(tab==='ticket'){let b=data.bouts[selected]||data.bouts[0],e=evaluate();h=`<div class="panel"><h2>④ 경기별 심판배정지 · 사진 4 형식</h2><div class="toolbar row"><label>경기 선택 <select onchange="selected=+this.value;render()">${data.bouts.map((x,i)=>`<option value="${i}" ${i===selected?'selected':''}>${E(x.ring)}-${x.number} ${E(x.division)}</option>`).join('')}</select></label><button onclick="printThis(true)">선택 경기 인쇄</button><button onclick="printAllTickets()">전체 경기 배정지 인쇄</button><button onclick="exportCsv('tickets')">배정지 CSV</button></div>${editorHtml(b)}<div id="tickets">${ticket(b)}</div></div>`}
+else{h=`<div class="panel"><h2>자료 가져오기·백업</h2><div class="row"><label>대회명 <input value="${E(data.title)}" onchange="data.title=this.value;save()"></label><label>대회 날짜 <input type="date" value="${E(data.date)}" onchange="data.date=this.value;save()"></label></div><p>엑셀의 셀 범위를 복사해 해당 입력 화면에서 붙여넣거나 CSV 파일을 저장할 수 있습니다. 모든 변경 내용은 인터넷 서버에 전송됩니다. 대회 전 JSON 백업을 반드시 권장합니다.</p><div class="row"><button onclick="backup()">전체 데이터 JSON 백업</button><label><button onclick="document.getElementById('restore').click()">JSON 백업 복원</button><input id="restore" type="file" accept=".json" hidden onchange="restoreFile(this.files[0])"></label><button onclick="resetAll()">예시 데이터 초기화</button></div><p class="hint">※ 서버 연결 시 여러 컴퓨터가 약 2.5초 간격으로 동기화됩니다. 서버 무료 호스팅에서는 재시작 시 저장 자료가 삭제될 수 있으므로 JSON 백업이 필수입니다. 25명 전체 배정은 21~25번 명단 입력 후 실행해 주세요.</p></div>`}
+$('content').innerHTML=h;if(!adminMode){document.querySelectorAll('#content input,#content textarea,#content select,#content button').forEach(el=>{if(!el.getAttribute('onclick')?.includes('print')&&!el.getAttribute('onclick')?.includes('exportCsv')&&!el.getAttribute('onclick')?.includes('backup'))el.disabled=true})}}
+function ticket(b){let arr=data.alloc[b.id]||[],name=id=>data.refs.find(r=>r.id===id)?.name||'미배정';return `<section class="sheet"><div class="center"><strong>${E(data.title)}</strong><p>REFEREE & JUDGE ALLOCATION</p></div><h2>심 판 배 정 지</h2><p class="center">${E(data.date)} · ${E(b.ring)} RING · 제 ${E(b.number)} 경기 · ${E(b.division)}</p><table><tr><th>홍코너 RED</th><th>청코너 BLUE</th></tr><tr><td>${E(b.red)}<br>${E(b.redRegion)} / ${E(b.redSchool)} / ${E(b.redZone)}</td><td>${E(b.blue)}<br>${E(b.blueRegion)} / ${E(b.blueSchool)} / ${E(b.blueZone)}</td></tr></table><table style="margin-top:18px"><tr><th>역할</th><th>배정 심판</th><th>확인 / 정정</th></tr>${['REFEREE','JUDGE 1','JUDGE 2','JUDGE 3','JUDGE 4','JUDGE 5'].map((label,i)=>`<tr><td>${label}</td><td>${E(name(arr[i]))}</td><td>_____________________</td></tr>`).join('')}</table><div class="foot"><div>ALLOCATION : __________________</div><div>CORRECTION : __________________</div></div><div class="foot"><div>작성 : __________________</div><div>승인 : __________________</div></div></section>`}
+function editBout(i,k,v){data.bouts[i][k]=k==='number'?Number(v):v;data.alloc={};save();msg('경기 정보가 변경되어 기존 배정을 초기화했습니다. 다시 자동배정하세요.')}
+function editRef(i,k,v){data.refs[i][k]=v;if(k==='name'&&v)data.refs[i].active=true;data.alloc={};save();msg('심판 정보가 변경되어 기존 배정을 초기화했습니다. 다시 자동배정하세요.')}
+function addBout(){let i=data.bouts.length;data.bouts.push({id:'M'+Date.now(),ring:'A',number:i+1,division:'',red:'',redRegion:'',redSchool:'',redZone:'',blue:'',blueRegion:'',blueSchool:'',blueZone:''});data.alloc={};save();render()}
+function deleteBout(i){if(!confirm('해당 경기를 삭제할까요?'))return;data.bouts.splice(i,1);data.alloc={};save();render()}
+function switchTab(x){tab=x;render()}
+function printThis(ticketMode){document.body.classList.toggle('print-ticket',ticketMode);window.print()}
+function printAllTickets(){tab='ticket';render();$('tickets').innerHTML=data.bouts.map(ticket).join('');document.body.classList.add('print-ticket');setTimeout(()=>window.print(),100)}
+function download(name,content,type){let url=URL.createObjectURL(new Blob([content],{type})),a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000)}
+const csv=x=>'"'+String(x??'').replace(/"/g,'""')+'"';
+function exportCsv(which){let rows=[];if(which==='refs'){rows=[['번호','성명','지역','학교','권역','기타','자격','사용'],...data.refs.map((r,i)=>[i+1,r.name,r.region,r.school,r.zone,r.other,r.license,r.active?'Y':'N'])]}else if(which==='bouts'){rows=[['링','경기번호','체급','홍선수','홍지역','홍학교','홍권역','청선수','청지역','청학교','청권역'],...data.bouts.map(b=>[b.ring,b.number,b.division,b.red,b.redRegion,b.redSchool,b.redZone,b.blue,b.blueRegion,b.blueSchool,b.blueZone])]}else{rows=[['경기번호','체급','홍선수','홍지역','홍학교','청선수','청지역','청학교','레프리','저지1','저지2','저지3','저지4','저지5'],...data.bouts.map(b=>[b.number,b.division,b.red,b.redRegion,b.redSchool,b.blue,b.blueRegion,b.blueSchool,...(data.alloc[b.id]||Array(6).fill(null)).map(id=>data.refs.find(r=>r.id===id)?.name||'미배정')])]}download(which+'.csv','\ufeff'+rows.map(r=>r.map(csv).join(',')).join('\r\n'),'text/csv;charset=utf-8')}
+function pasteOpen(which){let names=which==='refs'?'성명 | 지역 | 학교 | 권역 | 기타 | 자격':'체급 | 홍선수 | 홍지역 | 홍학교 | 홍권역 | 청선수 | 청지역 | 청학교 | 청권역';let x=prompt(`엑셀에서 데이터 행을 복사해 붙여넣으세요. 열 순서: ${names}\n심판은 최대 25명, 헤더 행은 제외해 주세요.`);if(!x)return;let lines=x.trim().split(/\r?\n/).map(s=>s.split('\t'));if(which==='refs'){if(lines.length>25){alert('심판은 최대 25명입니다.');return}data.refs=Array.from({length:25},(_,i)=>{let a=lines[i]||[];return{id:'S'+(i+1),name:a[0]||'',region:a[1]||'',school:a[2]||'',zone:a[3]||group[a[1]]||'',other:a[4]||'',license:(a[5]||'R').toUpperCase()==='J'?'J':'R',active:!!a[0]}})}else{data.bouts=lines.map((a,i)=>({id:'M'+(i+1),ring:'A',number:i+1,division:a[0]||'',red:a[1]||'',redRegion:a[2]||'',redSchool:a[3]||'',redZone:a[4]||'',blue:a[5]||'',blueRegion:a[6]||'',blueSchool:a[7]||'',blueZone:a[8]||''}))}data.alloc={};save();render();msg(`${lines.length}행을 가져왔습니다. 배정을 다시 실행해 주세요.`)}
+function backup(){download('복싱심판배정_전체백업.json',JSON.stringify(data,null,2),'application/json')}
+function restoreFile(f){if(!f)return;let rd=new FileReader;rd.onload=()=>{try{let x=JSON.parse(rd.result);if(!Array.isArray(x.refs)||x.refs.length!==25||!Array.isArray(x.bouts))throw Error('자료 형식 불일치');data=x;save();render();msg('백업 복원 완료')}catch(e){alert('복원 실패: '+e.message)}};rd.readAsText(f)}
+function resetAll(){if(!confirm('현재 자료와 배정을 지우고 예시로 되돌릴까요?'))return;localStorage.removeItem(KEY);location.reload()}
+Object.assign(window,{connect,syncNow,rerollBout,updateSlot,switchTab,editBout,editRef,addBout,deleteBout,allocate,printThis,printAllTickets,exportCsv,pasteOpen,backup,restoreFile,resetAll,render,data});render();setInterval(()=>syncNow(),2500);setTimeout(()=>syncNow(true),300);
+</script></body></html>
