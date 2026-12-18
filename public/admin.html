@@ -43,6 +43,21 @@
  .tabs button{font-size:11px}
  .panel{padding:8px}
 }
+
+/* A4 세로 인쇄 여백: 상하좌우 10mm */
+@media print{
+ @page{size:A4 portrait;margin:10mm!important}
+ html,body{width:auto!important;margin:0!important;padding:0!important}
+ body.print-ticket .sheet{width:190mm!important;height:auto!important;min-height:0!important;padding:2mm!important;box-sizing:border-box!important}
+}
+@media screen{
+ header{padding-left:10mm!important;padding-right:10mm!important}
+ .wrap{padding-left:10mm!important;padding-right:10mm!important}
+}
+@media screen and (max-width:650px){
+ header{padding-left:12px!important;padding-right:12px!important}
+ .wrap{padding-left:12px!important;padding-right:12px!important}
+}
 </style></head><body><header><h1>🥊 복싱대회 A링 · B링 독립 심판배정</h1><small>① 경기일정표 → ② 심판현황표(25명) → ③ 심판배정표 → ④ 경기별 심판배정지 · 인터넷 실시간 연동</small></header><div class="wrap"><div class="row no-print" style="background:#e6f4f1;padding:10px;border-radius:7px;margin:8px 0 12px"><strong id="syncbar">● 연결 준비 중</strong><button onclick="connect()">관리자 로그인 / 변경</button><button onclick="syncNow(true)">지금 동기화</button><a href="/waiting.html" target="_blank" rel="noopener">심판대기실 전용 화면</a><a href="/waiting.html?view=history" target="_blank" rel="noopener">이전 심판배정 내역</a></div><nav class="tabs no-print" id="ringnav"></nav><nav class="tabs" id="tabs"></nav><div class="row no-print" style="padding:10px;background:white;margin:10px 0"><label>대회명 <input id="eventTitle" onchange="updateTitle(this.value)"></label><label>대회일 <input id="eventDate" onchange="updateDate(this.value)"></label></div><div id="notice"></div><main id="content"></main></div><script>
 'use strict';
 const KEY='boxing_official_allocation_v26_rings';
