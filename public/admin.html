@@ -19,7 +19,31 @@
   body.print-ticket .sheet .foot{font-size:16px!important;margin-top:38px!important}
   body.print-ticket .sheet .ref-region{font-size:14px;color:#52647b;margin-top:4px}
 }
-.bouts-table .red-group{background:#fff0f0}.bouts-table .blue-group{background:#eef5ff}.bouts-table thead .red-group{background:#f8dcdc;color:#8b2631}.bouts-table thead .blue-group{background:#dceaff;color:#22558c}.bouts-table .red-group input,.bouts-table .blue-group input{background:rgba(255,255,255,.78)}.bouts-table thead th.red-group,.bouts-table thead th.blue-group{text-align:center!important;vertical-align:middle!important;padding-left:6px;padding-right:6px}.bouts-table{border-collapse:collapse}.bouts-table th,.bouts-table td{padding:2px 3px!important;line-height:1.15}.bouts-table td input{width:92px;max-width:100%;padding:3px 4px;font-size:12px;line-height:1.2}.bouts-table td:nth-child(2) input{width:35px}.bouts-table td:nth-child(3) input{width:46px}.bouts-table td:nth-child(4) input{width:76px}.bouts-table td:first-child button{padding:2px 6px;font-size:12px;min-width:25px}.bouts-table thead th.red-group,.bouts-table thead th.blue-group{padding:3px!important}@media print{.bouts-table td input,#content table td input:not([type="checkbox"]){border:0!important;background:transparent!important;box-shadow:none!important;padding:1px!important;color:#111!important}#content table td select{border:0!important;background:transparent!important;color:#111!important}#content table td button{display:none!important}.bouts-table .red-group{-webkit-print-color-adjust:exact;print-color-adjust:exact}.bouts-table .blue-group{-webkit-print-color-adjust:exact;print-color-adjust:exact}#content table{break-inside:auto}#content tr{break-inside:avoid;page-break-inside:avoid}}</style></head><body><header><h1>🥊 복싱대회 A링 · B링 독립 심판배정</h1><small>① 경기일정표 → ② 심판현황표(25명) → ③ 심판배정표 → ④ 경기별 심판배정지 · 인터넷 실시간 연동</small></header><div class="wrap"><div class="row no-print" style="background:#e6f4f1;padding:10px;border-radius:7px;margin:8px 0 12px"><strong id="syncbar">● 연결 준비 중</strong><button onclick="connect()">관리자 로그인 / 변경</button><button onclick="syncNow(true)">지금 동기화</button><a href="/waiting.html" target="_blank" rel="noopener">심판대기실 전용 화면</a><a href="/waiting.html?view=history" target="_blank" rel="noopener">이전 심판배정 내역</a></div><nav class="tabs no-print" id="ringnav"></nav><nav class="tabs" id="tabs"></nav><div class="row no-print" style="padding:10px;background:white;margin:10px 0"><label>대회명 <input id="eventTitle" onchange="updateTitle(this.value)"></label><label>대회일 <input id="eventDate" onchange="updateDate(this.value)"></label></div><div id="notice"></div><main id="content"></main></div><script>
+.bouts-table .red-group{background:#fff0f0}.bouts-table .blue-group{background:#eef5ff}.bouts-table thead .red-group{background:#f8dcdc;color:#8b2631}.bouts-table thead .blue-group{background:#dceaff;color:#22558c}.bouts-table .red-group input,.bouts-table .blue-group input{background:rgba(255,255,255,.78)}.bouts-table thead th.red-group,.bouts-table thead th.blue-group{text-align:center!important;vertical-align:middle!important;padding-left:6px;padding-right:6px}.bouts-table{border-collapse:collapse}.bouts-table th,.bouts-table td{padding:2px 3px!important;line-height:1.15}.bouts-table td input{width:92px;max-width:100%;padding:3px 4px;font-size:12px;line-height:1.2}.bouts-table td:nth-child(2) input{width:35px}.bouts-table td:nth-child(3) input{width:46px}.bouts-table td:nth-child(4) input{width:76px}.bouts-table td:first-child button{padding:2px 6px;font-size:12px;min-width:25px}.bouts-table thead th.red-group,.bouts-table thead th.blue-group{padding:3px!important}@media print{.bouts-table td input,#content table td input:not([type="checkbox"]){border:0!important;background:transparent!important;box-shadow:none!important;padding:1px!important;color:#111!important}#content table td select{border:0!important;background:transparent!important;color:#111!important}#content table td button{display:none!important}.bouts-table .red-group{-webkit-print-color-adjust:exact;print-color-adjust:exact}.bouts-table .blue-group{-webkit-print-color-adjust:exact;print-color-adjust:exact}#content table{break-inside:auto}#content tr{break-inside:avoid;page-break-inside:avoid}}
+/* A4 세로 화면 구성: 210 × 297 mm 비율을 기준으로 모든 단계의 작업 영역을 정렬 */
+@media screen{
+ body{background:#e5eaf0}
+ header{width:min(210mm,100%);margin:12px auto 0;padding:13mm 10mm 6mm}
+ header h1{font-size:19px;line-height:1.35}
+ header small{display:block;font-size:11px;line-height:1.5}
+ .wrap{width:min(210mm,100%);max-width:210mm;margin:0 auto 20px;padding:5mm 8mm 12mm;background:#fff;min-height:calc(297mm - 90px);box-shadow:0 3px 22px #172b4320}
+ .tabs{gap:4px;margin-bottom:8px}
+ .tabs button{font-size:11px;padding:7px 8px}
+ .panel{padding:10px;border-radius:5px}
+ .row{gap:6px}
+ .row button,.row a{font-size:11px}
+ .scroll{max-width:100%;overflow-x:auto}
+ .scroll table{width:max-content;min-width:100%}
+ .sheet{width:100%;max-width:100%;padding:10mm 6mm}
+ .stat{padding:7px;margin:2px}
+}
+@media screen and (max-width:650px){
+ header{margin-top:0;padding:14px 12px}
+ .wrap{padding:12px;min-height:0}
+ .tabs button{font-size:11px}
+ .panel{padding:8px}
+}
+</style></head><body><header><h1>🥊 복싱대회 A링 · B링 독립 심판배정</h1><small>① 경기일정표 → ② 심판현황표(25명) → ③ 심판배정표 → ④ 경기별 심판배정지 · 인터넷 실시간 연동</small></header><div class="wrap"><div class="row no-print" style="background:#e6f4f1;padding:10px;border-radius:7px;margin:8px 0 12px"><strong id="syncbar">● 연결 준비 중</strong><button onclick="connect()">관리자 로그인 / 변경</button><button onclick="syncNow(true)">지금 동기화</button><a href="/waiting.html" target="_blank" rel="noopener">심판대기실 전용 화면</a><a href="/waiting.html?view=history" target="_blank" rel="noopener">이전 심판배정 내역</a></div><nav class="tabs no-print" id="ringnav"></nav><nav class="tabs" id="tabs"></nav><div class="row no-print" style="padding:10px;background:white;margin:10px 0"><label>대회명 <input id="eventTitle" onchange="updateTitle(this.value)"></label><label>대회일 <input id="eventDate" onchange="updateDate(this.value)"></label></div><div id="notice"></div><main id="content"></main></div><script>
 'use strict';
 const KEY='boxing_official_allocation_v26_rings';
 let serverVersion=-1, syncReady=false, syncBusy=false, saveTimer=null, adminMode=false;
