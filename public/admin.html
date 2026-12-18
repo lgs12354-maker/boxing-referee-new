@@ -62,7 +62,7 @@ const boutText=`초남-35|이지후(나인원)|보령|한체대|수도권|공한
 20남-60|김원식(금성복싱)|공주|인하대|수도권|김기현(용인대YS)|아산|동아대|경상권
 20남-65|신현우(나인원)|보령|경희대|수도권|정명우(금성복싱)|공주|마산대|경상권`;
 const makeRef=(x,i)=>{let a=x.split('|');return{id:'S'+(i+1),name:a[0]||'',region:a[1]||'',school:a[2]||'',zone:a[3]||group[a[1]]||'',other:a[4]||'',license:a[5]||'J',active:true}};
-const makeBout=(x,i)=>{let a=x.split('|');return{id:'M'+(i+1),ring:activeRing,number:i+1,division:a[0]||'',red:a[1]||'',redRegion:a[2]||'',redSchool:a[3]||'',redZone:a[4]||'',blue:a[5]||'',blueRegion:a[6]||'',blueSchool:a[7]||'',blueZone:a[8]||''}};
+const makeBout=(x,i)=>{let a=x.split('|');return{id:'M'+(i+1),ring:'A',number:i+1,division:a[0]||'',red:a[1]||'',redRegion:a[2]||'',redSchool:a[3]||'',redZone:a[4]||'',blue:a[5]||'',blueRegion:a[6]||'',blueSchool:a[7]||'',blueZone:a[8]||''}};
 let data={title:'제55회 소년체전',date:'2026-05-29',refs:refText.split('\n').map(makeRef).concat(Array.from({length:5},(_,i)=>({id:'S'+(i+21),name:'',region:'',school:'',zone:'',other:'',license:'R',active:false}))),bouts:boutText.split('\n').map(makeBout),alloc:{},seed:17,strict:false};
 let activeRing='A',store;
 function freshRing(){return{title:'',date:'',refs:Array.from({length:25},(_,i)=>({id:'S'+(i+1),name:'',region:'',school:'',zone:'',other:'',license:'R',active:false})),bouts:[],alloc:{},seed:17,strict:false}}
