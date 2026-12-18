@@ -101,11 +101,11 @@ function zoneOf(v,fallback){return group[province(v)]||group[v]||fallback||''}
 function status(b,r){
  let why=[],exceptionSides=[],rr=province(r.region),rz=zoneOf(r.region,r.zone);
  for(let side of ['red','blue']){
-  let pr=province(b[side+'Region']),ps=b[side+'School'],pz=zoneOf(b[side+'Region'],b[side+'Zone']);
+  let pr=province(b[side+'Region']),ps=b[side+'School'],pz=group[b[side+'Zone']]||(['수도권','충청권','전라권','경상권','강원권','제주권'].includes(b[side+'Zone'])?b[side+'Zone']:zoneOf(b[side+'Region']));
   if(pr&&rr===pr)why.push('동일 지역');
   if(ps&&r.school&&ps===r.school)why.push('동일 학교');
   if(r.other&&[b[side],b[side+'Region'],ps].some(v=>v&&String(v).includes(r.other)))why.push('기타 연관');
-  if(pz&&rz===pz)exceptionSides.push(side);
+  if(pz&&rz===pz){exceptionSides.push(side);if(pz==='강원권'||pz==='제주권')why.push('동일 권역('+pz+') 배정 불가');}
  }
  return {hard:why.length>0,soft:exceptionSides.length>0,exceptionSides,why:[...new Set(why)].join(', ')||'동일 권역'};
 }
