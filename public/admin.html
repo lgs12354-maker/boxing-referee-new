@@ -168,6 +168,34 @@ function zoneBalancePenalty(b,r,chosen){
  return Math.abs(totals.red-totals.blue)*4500;
 }
 
+function sameZoneCounts(b,ids){const n={red:0,blue:0};for(const id of ids){let r=data.refs.find(x=>x.id===id);if(!r)continue;for(const side of status(b,r).exceptionSides)n[side]++}return n}
+function equalizeZoneSides(b,ids,active,counts){
+ // Preserve all hard exclusions and judge-region uniqueness while balancing same-zone fallback per athlete.
+ let arr=ids.slice(),before=sameZoneCounts(b,arr),gap=Math.abs(before.red-before.blue);
+ if(!gap)return arr;
+ for(let pass=0;pass<6&&gap;pass++){
+  let best=null,bestScore=Infinity;
+  for(let p=0;p<6;p++)for(const r of active){
+   if(r.id===arr[p]||arr.includes(r.id)||(p===0&&r.license!=='R')||status(b,r).hard)continue;
+   const candidate=arr.slice();candidate[p]=r.id;
+   const chosen=candidate.filter((id,i)=>i!==p&&id);
+   if(!exceptionAllowed(b,r,chosen,true,p))continue;
+   const regions=new Set();let valid=true;
+   for(let j=1;j<6;j++){let x=data.refs.find(v=>v.id===candidate[j]);if(!x)continue;let reg=province(x.region);if(reg&&regions.has(reg)){valid=false;break}if(reg)regions.add(reg)}
+   if(!valid)continue;
+   let n=sameZoneCounts(b,candidate),newGap=Math.abs(n.red-n.blue);
+   if(newGap>=gap)continue;
+   let old=counts[arr[p]],next=counts[r.id];
+   let score=newGap*1000000+(next?.total||0)*1000-(old?.total||0)*1000+exceptionDistance(b,r)*50;
+   if(score<bestScore){bestScore=score;best={p,r,oldId:arr[p],gap:newGap}}
+  }
+  if(!best)break;
+  if(counts[best.oldId]){counts[best.oldId].total--;if(best.p===0)counts[best.oldId].R--;else counts[best.oldId].J--}
+  if(counts[best.r.id]){counts[best.r.id].total++;if(best.p===0)counts[best.r.id].R++;else counts[best.r.id].J++}
+  arr[best.p]=best.r.id;gap=best.gap;
+ }
+ return arr;
+}
 function exceptionDistance(b,r){
  let rank=0,rr=province(r.region);
  for(const side of status(b,r).exceptionSides){
@@ -179,7 +207,7 @@ function exceptionDistance(b,r){
 }
 function seeded(s){return()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296}}
 function evaluate(){let count=Object.fromEntries(data.refs.map(r=>[r.id,{total:0,R:0,J:0,seats:[0,0,0,0,0],consecutive:0,exception:0}])),prev={},violations=[],exceptions=0,consecutive=0,unfilled=0;data.bouts.forEach((b,i)=>{let ids=data.alloc[b.id]||[],seen=new Set(),perZone={};ids.forEach((id,k)=>{if(!id){unfilled++;return}let r=data.refs.find(x=>x.id===id);if(!r){violations.push(`${i+1}경기 없는 심판`);return}let st=status(b,r);if(seen.has(id))violations.push(`${i+1}경기 중복`);let rr=province(r.region);if(k>0&&rr&&ids.slice(1,k).some(prevId=>{let x=data.refs.find(y=>y.id===prevId);return x&&province(x.region)===rr}))violations.push(`${i+1}경기 저지 동일 지역 중복: ${rr}`);seen.add(id);if(st.hard)violations.push(`${i+1}경기 ${r.name}: ${st.why}`);if(k===0&&r.license!=='R')violations.push(`${i+1}경기 레프리 자격 위반`);if(st.soft){exceptions++;count[id].exception++;let z=group[r.region]||r.zone;perZone[z]=(perZone[z]||0)+1;}count[id].total++;if(k===0)count[id].R++;else{count[id].J++;count[id].seats[k-1]++}if(prev[id]===i-1){consecutive++;count[id].consecutive++}prev[id]=i;});});return{count,violations,exceptions,consecutive,unfilled}};
-function allocate(){let nextSeed=0;do{nextSeed=(Math.floor(Math.random()*4294967295)+1)>>>0}while(nextSeed===(Number(data.seed)>>>0));data.seed=nextSeed;let rng=seeded(nextSeed),active=data.refs.filter(r=>r.active&&r.name.trim()),ct=Object.fromEntries(active.map(r=>[r.id,{total:0,R:0,J:0,seats:[0,0,0,0,0]}])),last={},last2={},output={};let ordered=data.bouts.slice().sort((a,b)=>a.number-b.number);for(let bi=0;bi<ordered.length;bi++){let b=ordered[bi],chosen=[],zoneCount={};let options=active.map(r=>({r,st:status(b,r)})).filter(o=>!o.st.hard);for(let pos=0;pos<6;pos++){let pool=options.filter(o=>!chosen.includes(o.r.id)&&(pos!==0||o.r.license==='R'));let pick=null;for(let tier=0;tier<3&&!pick;tier++){let feasible=pool.filter(o=>exceptionAllowed(b,o.r,chosen,tier>0,pos));if(!feasible.length)continue;feasible.sort((a,b)=>{let f=o=>{let c=ct[o.r.id];return(o.st.soft?20000+exceptionDistance(b,o.r)*3000+zoneBalancePenalty(b,o.r,chosen):0)+(last[o.r.id]===bi-1?600:0)+(last2[o.r.id]===bi-2?80:0)+(c.total*100000)+(pos===0?c.R*350:c.J*120)+(pos===0?0:c.seats[pos-1]*35)+rng()*18};return f(a)-f(b)});pick=feasible[0]}if(!pick){chosen.push(null);continue}let id=pick.r.id;chosen.push(id);ct[id].total++;if(pos===0)ct[id].R++;else{ct[id].J++;ct[id].seats[pos-1]++}last2[id]=last[id];last[id]=bi;if(pick.st.soft){let z=group[pick.r.region]||pick.r.zone;zoneCount[z]=(zoneCount[z]||0)+1}}output[b.id]=chosen;}data.alloc=output;save();let e=evaluate();msg(`배정 완료: R+J 총 참여 횟수 균등 우선 · 전체 배정 횟수 편차 ${(()=>{let v=active.map(r=>e.count[r.id]?.total||0);return v.length?Math.max(...v)-Math.min(...v):0})()}회 · 미배정 ${e.unfilled}자리 · 동일 권역 예외 ${e.exceptions}명 · 연속 참여 ${e.consecutive}건 · 규칙 위반 ${e.violations.length}건. 불가피한 연속 참여는 검토해 주세요.`);render()}
+function allocate(){let nextSeed=0;do{nextSeed=(Math.floor(Math.random()*4294967295)+1)>>>0}while(nextSeed===(Number(data.seed)>>>0));data.seed=nextSeed;let rng=seeded(nextSeed),active=data.refs.filter(r=>r.active&&r.name.trim()),ct=Object.fromEntries(active.map(r=>[r.id,{total:0,R:0,J:0,seats:[0,0,0,0,0]}])),last={},last2={},output={};let ordered=data.bouts.slice().sort((a,b)=>a.number-b.number);for(let bi=0;bi<ordered.length;bi++){let b=ordered[bi],chosen=[],zoneCount={};let options=active.map(r=>({r,st:status(b,r)})).filter(o=>!o.st.hard);for(let pos=0;pos<6;pos++){let pool=options.filter(o=>!chosen.includes(o.r.id)&&(pos!==0||o.r.license==='R'));let pick=null;for(let tier=0;tier<3&&!pick;tier++){let feasible=pool.filter(o=>exceptionAllowed(b,o.r,chosen,tier>0,pos));if(!feasible.length)continue;feasible.sort((a,b)=>{let f=o=>{let c=ct[o.r.id];return(o.st.soft?20000+exceptionDistance(b,o.r)*3000+zoneBalancePenalty(b,o.r,chosen):0)+(last[o.r.id]===bi-1?600:0)+(last2[o.r.id]===bi-2?80:0)+(c.total*100000)+(pos===0?c.R*350:c.J*120)+(pos===0?0:c.seats[pos-1]*35)+rng()*18};return f(a)-f(b)});pick=feasible[0]}if(!pick){chosen.push(null);continue}let id=pick.r.id;chosen.push(id);ct[id].total++;if(pos===0)ct[id].R++;else{ct[id].J++;ct[id].seats[pos-1]++}last2[id]=last[id];last[id]=bi;if(pick.st.soft){let z=group[pick.r.region]||pick.r.zone;zoneCount[z]=(zoneCount[z]||0)+1}}output[b.id]=equalizeZoneSides(b,chosen,active,ct);}data.alloc=output;save();let e=evaluate();msg(`배정 완료: R+J 총 참여 횟수 균등 우선 · 전체 배정 횟수 편차 ${(()=>{let v=active.map(r=>e.count[r.id]?.total||0);return v.length?Math.max(...v)-Math.min(...v):0})()}회 · 미배정 ${e.unfilled}자리 · 동일 권역 예외 ${e.exceptions}명 · 연속 참여 ${e.consecutive}건 · 규칙 위반 ${e.violations.length}건. 불가피한 연속 참여는 검토해 주세요.`);render()}
 
 // 총 참여 횟수 균형을 최우선으로 하되 선수 연관·자격·저지 지역 중복 규칙은 유지합니다.
 function assignedCount(excludeId){
@@ -235,7 +263,7 @@ function rerollBout(bid){
   chosen.push(selected.id);
   if(status(b,selected).soft){let z=group[selected.region]||selected.zone;zoneCount[z]=(zoneCount[z]||0)+1}
  }
- data.alloc[bid]=chosen;save();render();
+ chosen=equalizeZoneSides(b,chosen,data.refs.filter(r=>r.active&&r.name),counts);data.alloc[bid]=chosen;save();render();
  let n=chosen.filter(Boolean).length;
  msg(`${b.ring}-${b.number} 경기만 다시 배정했습니다 (${n}/6명). 다른 경기의 배정은 유지됩니다. 미배정 및 연속 참여 통계를 확인하세요.`);
 }
