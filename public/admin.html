@@ -280,6 +280,27 @@ function gridPos(el){let td=el.closest('td'),tr=td?.parentElement,t=gridTable();
 document.addEventListener('mousedown',e=>{if(e.button!==0)return;let p=gridPos(e.target);if(!p){gridSelection=null;return}gridSelection={r1:p.r,c1:p.c,r2:p.r,c2:p.c};gridDragging=true;gridPaint()});
 document.addEventListener('mouseover',e=>{if(!gridDragging||!gridSelection)return;let p=gridPos(e.target);if(p){gridSelection.r2=p.r;gridSelection.c2=p.c;gridPaint()}});
 document.addEventListener('mouseup',()=>{gridDragging=false});
+document.addEventListener('keydown',e=>{
+ if(e.key!=='Delete'&&e.key!=='Backspace')return;
+ if(!gridSelection||!gridTable()||!['bouts','refs'].includes(tab))return;
+ if(!adminMode)return;
+ const focused=document.activeElement;
+ if(focused&&focused.matches('input,textarea,select')&&!focused.closest('#content .scroll table'))return;
+ if(focused&&focused.matches('input,textarea')&&(focused.selectionStart!==focused.selectionEnd))return;
+ const {r1,r2,c1,c2}=gridSelection;
+ const keys=tab==='bouts'?['','ring','number','division','red','redRegion','redSchool','redZone','redOther','blue','blueRegion','blueSchool','blueZone','blueOther']:['','active','name','region','school','zone','other','license'];
+ let count=0;
+ for(let row=Math.min(r1,r2);row<=Math.max(r1,r2);row++)for(let col=Math.min(c1,c2);col<=Math.max(c1,c2);col++){
+  const key=keys[col],item=tab==='bouts'?data.bouts[row]:data.refs[row];
+  if(!item||!key||key==='ring'||key==='number'||key==='license'||key==='active')continue;
+  if(item[key]==='')continue;
+  item[key]='';if(tab==='refs'&&key==='name')item.active=false;
+  count++;
+ }
+ if(!count)return;
+ e.preventDefault();data.alloc={};save();render();gridSelection=null;
+ msg(count+'개 칸의 내용을 삭제했습니다. 경기·심판 데이터 변경으로 기존 배정은 초기화되었습니다.');
+});
 document.addEventListener('copy',e=>{if(!gridSelection||!gridTable())return;let a=gridCells(),{r1,r2,c1,c2}=gridSelection;let rows=[];for(let r=Math.min(r1,r2);r<=Math.max(r1,r2);r++){let vals=[];for(let c=Math.min(c1,c2);c<=Math.max(c1,c2);c++){let x=a[r]?.[c];vals.push(x?(x.tagName==='TD'?x.textContent:(x.type==='checkbox'?(x.checked?'TRUE':'FALSE'):x.value)):'')}rows.push(vals.join('\t'))}e.clipboardData.setData('text/plain',rows.join('\n'));e.preventDefault()});
 document.addEventListener('paste',e=>{if(!gridSelection||!gridTable()||!adminMode||!['bouts','refs'].includes(tab))return;let text=e.clipboardData.getData('text/plain');if(!text)return;let rows=text.replace(/\r/g,'').replace(/\n$/,'').split('\n').map(x=>x.split('\t'));let a=gridCells(),startR=Math.min(gridSelection.r1,gridSelection.r2),startC=Math.min(gridSelection.c1,gridSelection.c2),changes=0;for(let ri=0;ri<rows.length;ri++)for(let ci=0;ci<rows[ri].length;ci++){let el=a[startR+ri]?.[startC+ci];if(!el||el.disabled||el.tagName==='TD')continue;let val=rows[ri][ci];if(tab==='bouts'){let k=['','ring','number','division','red','redRegion','redSchool','redZone','redOther','blue','blueRegion','blueSchool','blueZone','blueOther'][startC+ci];if(!k||!data.bouts[startR+ri])continue;data.bouts[startR+ri][k]=k==='number'?Number(val)||val:val}else{let k=['','active','name','region','school','zone','other','license'][startC+ci];if(!k||!data.refs[startR+ri])continue;data.refs[startR+ri][k]=k==='active'?/^(true|1|yes|사용)$/i.test(val):val;if(k==='name'&&val)data.refs[startR+ri].active=true}changes++}if(changes){data.alloc={};save();render();msg(changes+'개 칸을 붙여넣었습니다. 변경된 선수·심판 정보에 따라 기존 배정이 초기화되었습니다.')}e.preventDefault()});
 Object.assign(window,{insertBout,deleteRef,copyAtoB,chooseRing,callBout,clearCall,repeatCall,updateTitle,updateDate,connect,syncNow,rerollBout,updateSlot,switchTab,editBout,editRef,addBout,deleteBout,allocate,printThis,printAllTickets,exportCsv,pasteOpen,backup,restoreFile,resetAll,render,data});render();setInterval(()=>syncNow(),2500);setTimeout(()=>syncNow(true),300);
