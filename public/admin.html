@@ -313,12 +313,28 @@ document.addEventListener('mouseover',e=>{if(!gridDragging||!gridSelection)retur
 document.addEventListener('mouseup',()=>{gridDragging=false});
 document.addEventListener('keydown',e=>{
  if(e.key!=='Delete'&&e.key!=='Backspace')return;
- if(!gridSelection||!gridTable()||!['bouts','refs'].includes(tab))return;
+ if(!gridSelection||!gridTable()||!['bouts','refs','allocation'].includes(tab))return;
  if(!adminMode)return;
  const focused=document.activeElement;
  if(focused&&focused.matches('input,textarea,select')&&!focused.closest('#content .scroll table'))return;
  if(focused&&focused.matches('input,textarea')&&(focused.selectionStart!==focused.selectionEnd))return;
  const {r1,r2,c1,c2}=gridSelection;
+ if(tab==='allocation'){
+  let cleared=0;
+  const first=Math.min(r1,r2),last=Math.min(Math.max(r1,r2),data.bouts.length-1);
+  for(let row=first;row<=last;row++){
+   const b=data.bouts[row],ids=data.alloc[b.id];if(!ids)continue;
+   for(let col=Math.max(12,Math.min(c1,c2));col<=Math.min(11+data.refs.length,Math.max(c1,c2));col++){
+    const ref=data.refs[col-12];if(!ref)continue;
+    const slot=ids.indexOf(ref.id);if(slot<0)continue;
+    ids[slot]=null;cleared++;
+   }
+  }
+  if(!cleared)return;
+  e.preventDefault();save();render();gridSelection=null;
+  msg(cleared+'개 심판 배정만 삭제했습니다. 경기 및 선수 정보와 다른 심판 배정은 유지됩니다.');
+  return;
+ }
  const keys=tab==='bouts'?['','ring','number','division','red','redRegion','redSchool','redZone','redOther','blue','blueRegion','blueSchool','blueZone','blueOther']:['','active','name','region','school','zone','other','license'];
  let count=0;
  for(let row=Math.min(r1,r2);row<=Math.max(r1,r2);row++)for(let col=Math.min(c1,c2);col<=Math.max(c1,c2);col++){
