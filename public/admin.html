@@ -35,6 +35,21 @@
  body.print-allocation .allocation-table th,body.print-allocation .allocation-table td{padding:2px!important}
 }
 @page allocation-landscape{size:A4 landscape;margin:10mm}
+
+/* 심판배정표 화면: 전체 심판 열을 한 화면 너비에 맞춤 (인쇄에는 영향 없음) */
+@media screen{
+ body:has(.allocation-table) .wrap{max-width:none!important;width:100%;padding:10px 6px}
+ .allocation-table{table-layout:fixed!important;width:100%!important;min-width:0!important;font-size:10px!important}
+ .allocation-table th,.allocation-table td{min-width:0!important;width:auto!important;max-width:none!important;padding:3px 1px!important;overflow-wrap:anywhere;word-break:break-all;white-space:normal!important}
+ .allocation-table .ref-heading{min-width:0!important;width:auto!important;max-width:none!important;padding:3px 0!important}
+ .allocation-table .ref-heading .ref-vertical{font-size:11px!important}
+ .allocation-table .ref-heading .ref-number{width:20px!important;height:20px!important;line-height:18px!important;font-size:10px!important}
+ .allocation-table .ref-heading .ref-char{font-size:11px!important}
+ .allocation-table .ref-heading .ref-region,.allocation-table .ref-heading .ref-meta{max-width:100%!important;font-size:9px!important;line-height:1.2!important;word-break:break-all!important;white-space:normal!important}
+ .allocation-table .ref-heading .ref-license{font-size:10px!important}
+ .allocation-table~*{max-width:100%}
+ body:has(.allocation-table) .scroll{width:100%;max-width:100%;overflow-x:auto}
+}
 </style></head><body><header><h1>🥊 복싱대회 A링 · B링 독립 심판배정</h1><small>① 경기일정표 → ② 심판현황표(25명) → ③ 심판배정표 → ④ 경기별 심판배정지 · 인터넷 실시간 연동</small></header><div class="wrap"><div class="row no-print" style="background:#e6f4f1;padding:10px;border-radius:7px;margin:8px 0 12px"><strong id="syncbar">● 연결 준비 중</strong><button onclick="connect()">관리자 로그인 / 변경</button><button onclick="syncNow(true)">지금 동기화</button><a href="/waiting.html" target="_blank" rel="noopener">심판대기실 전용 화면</a><a href="/waiting.html?view=history" target="_blank" rel="noopener">이전 심판배정 내역</a></div><nav class="tabs no-print" id="ringnav"></nav><nav class="tabs" id="tabs"></nav><div class="row no-print" id="eventInfo" style="padding:10px;background:white;margin:10px 0"></div><div id="notice"></div><main id="content"></main></div><script>
 'use strict';
 const KEY='boxing_official_allocation_v26_rings';
