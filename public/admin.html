@@ -466,23 +466,24 @@ async function printAllocation(paper='A4'){
  if(!source){msg('심판배정표를 먼저 열어 주세요.');return}
  if(ticketPrintCleanup)ticketPrintCleanup();
  if(allocationPrintCleanup)allocationPrintCleanup();
- const mode=paper==='A3'?'A3':'A4',maxRefs=mode==='A3'?35:25,total=data.refs.length;
+ const mode=paper==='A3'?'A3':'A4',maxRefs=mode==='A3'?35:25;
+ const registered=data.refs.map((r,i)=>String(r.name||'').trim()?i:-1).filter(i=>i>=0),total=registered.length;
  const root=document.createElement('div');root.id='allocation-print-root';root.className=mode==='A3'?'print-a3':'print-a4';
  const groups=Math.max(1,Math.ceil(total/maxRefs));
  const weights=[36,38,48,100,30,34,34,24,100,30,34,34,24];
  for(let g=0;g<groups;g++){
-   const start=g*maxRefs,end=Math.min(total,start+maxRefs),count=end-start;
+   const start=g*maxRefs,end=Math.min(total,start+maxRefs),count=end-start,keep=new Set(registered.slice(start,end));
    const table=source.cloneNode(true);
    table.querySelectorAll('.no-print,button').forEach(el=>el.remove());
-   const trim=(els,base)=>Array.from(els).forEach((el,i)=>{if(i>=base&&(i-base<start||i-base>=end))el.remove()});
+   const trim=(els,base)=>Array.from(els).forEach((el,i)=>{if(i>=base&&!keep.has(i-base))el.remove()});
    trim(table.querySelectorAll('colgroup col'),13);
    trim(table.tHead.rows[1].cells,10);
-   if(count){table.tHead.rows[0].lastElementChild.colSpan=count;table.tHead.rows[0].lastElementChild.textContent=groups>1?'심판 '+(start+1)+'–'+end+' / '+total+'명':'심판 '+total+'명'}else{table.tHead.rows[0].lastElementChild.remove()}
+   if(count){table.tHead.rows[0].lastElementChild.colSpan=count;table.tHead.rows[0].lastElementChild.textContent=groups>1?'심판 '+count+'명 / 전체 '+total+'명':'심판 '+total+'명'}else{table.tHead.rows[0].lastElementChild.remove()}
    Array.from(table.tBodies[0].rows).forEach(row=>trim(row.cells,row.cells[0]?.colSpan===13?1:13));
    const w=weights.concat(Array(count).fill(29)),sum=w.reduce((a,b)=>a+b,0);
    table.querySelectorAll('colgroup col').forEach((col,i)=>col.style.width=(w[i]/sum*100).toFixed(5)+'%');
    const section=document.createElement('section');section.className='allocation-print-section';
-   section.innerHTML='<div class="allocation-print-title">'+E(store.title||'복싱대회')+' · 심판배정표</div><div class="allocation-print-info"><span>'+E(store.date||'')+'</span><strong>'+E(activeRing)+'링 · 전체 '+data.bouts.length+'경기 · '+total+'명'+(groups>1?' · 심판 '+(start+1)+'–'+end+'번':'')+'</strong><span>'+mode+' 가로</span></div><div class="allocation-print-legend">R 레프리 · 1~5 저지 좌석 · 빨강 − 배정 불가 · 연노랑 − 동일 권역 원칙적 배정 불가 · 진노랑 권역 예외</div>';
+   section.innerHTML='<div class="allocation-print-title">'+E(store.title||'복싱대회')+' · 심판배정표</div><div class="allocation-print-info"><span>'+E(store.date||'')+'</span><strong>'+E(activeRing)+'링 · 전체 '+data.bouts.length+'경기 · '+total+'명'+(groups>1?' · 심판 분할 '+(g+1)+'/'+groups:'')+'</strong><span>'+mode+' 가로</span></div><div class="allocation-print-legend">R 레프리 · 1~5 저지 좌석 · 빨강 − 배정 불가 · 연노랑 − 동일 권역 원칙적 배정 불가 · 진노랑 권역 예외</div>';
    section.appendChild(table);root.appendChild(section);
  }
  document.body.classList.remove('print-ticket','print-allocation');document.body.appendChild(root);document.body.classList.add('allocation-print-job');
