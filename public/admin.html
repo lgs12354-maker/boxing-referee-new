@@ -431,16 +431,18 @@ function deleteBout(i){if(!checkAdmin())return;let b=data.bouts[i];if(!b||!confi
 function switchTab(x){tab=x;render()}
 function printThis(ticketMode){if(ticketMode||tab==='ticket')return printTicketJob(false);document.body.classList.remove('print-ticket');document.body.classList.toggle('print-allocation',tab==='allocation');window.print()}
 function printAllTickets(){return printTicketJob(true)}
+let ticketPrintCleanup=null;
 async function printTicketJob(all){
  const b=data.bouts[selected]||data.bouts[0],list=all?data.bouts.slice():(b?[b]:[]);
  if(!list.length){msg('인쇄할 경기가 없습니다.');return}
- if(document.body.classList.contains('ticket-print-job'))return;
+ if(ticketPrintCleanup)ticketPrintCleanup();
  const root=document.createElement('div');root.id='ticket-print-root';
  root.innerHTML=list.map(ticket).join('');
  document.body.appendChild(root);document.body.classList.add('ticket-print-job');
- const cleanup=()=>{root.remove();document.body.classList.remove('ticket-print-job');window.removeEventListener('afterprint',cleanup)};
+ const cleanup=()=>{root.remove();window.removeEventListener('afterprint',cleanup);if(ticketPrintCleanup===cleanup){ticketPrintCleanup=null;document.body.classList.remove('ticket-print-job')}};
+ ticketPrintCleanup=cleanup;
  window.addEventListener('afterprint',cleanup,{once:true});
- try{await Promise.allSettled([...root.querySelectorAll('img')].map(img=>img.decode()));if(document.fonts)await document.fonts.ready;window.print()}catch(err){cleanup();msg('배정지 인쇄를 다시 시도해 주세요.')}
+ try{await Promise.allSettled([...root.querySelectorAll('img')].map(img=>img.decode()));if(document.fonts)await document.fonts.ready;if(ticketPrintCleanup===cleanup)window.print()}catch(err){cleanup();msg('배정지 인쇄를 다시 시도해 주세요.')}
 }
 function download(name,content,type){let url=URL.createObjectURL(new Blob([content],{type})),a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000)}
 const csv=x=>'"'+String(x??'').replace(/"/g,'""')+'"';
